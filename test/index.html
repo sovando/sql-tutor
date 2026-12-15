@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL-Tutor connection test</title>
+<style>
+  body { font-family: system-ui, "Segoe UI", sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #1f2933; line-height: 1.5; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  .note { color: #52606d; margin-top: 0; }
+  ol li { margin-bottom: 4px; }
+  button { font-size: 1rem; padding: 8px 20px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  #steps { list-style: none; padding: 0; margin: 20px 0; }
+  #steps li { padding: 8px 12px; border: 1px solid #d9e2ec; border-radius: 6px; margin-bottom: 6px; }
+  .pass { background: #ecfdf3; border-color: #9ee2b8 !important; }
+  .fail { background: #fef2f2; border-color: #f5b5b5 !important; }
+  .info { background: #f5f7fa; }
+  .why { display: block; font-size: 0.9rem; color: #52606d; margin-top: 2px; }
+  textarea { width: 100%; height: 150px; font-family: Consolas, Menlo, monospace; font-size: 0.85rem; }
+  code { background: #f0f3f6; padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>SQL-Tutor connection test</h1>
+<p class="note">Temporary page. It checks whether this web page can reach XAMPP on your own computer.</p>
+
+<ol>
+  <li>Download <a href="sql-tutor-test.php" download>sql-tutor-test.php</a> and put it in <code>C:\xampp\htdocs\</code>.</li>
+  <li>In the XAMPP Control Panel, start <b>Apache</b> and <b>MySQL</b>.</li>
+  <li>Optional check: <a href="http://localhost/sql-tutor-test.php" target="_blank">http://localhost/sql-tutor-test.php</a> should say "installed correctly".</li>
+  <li>Click <b>Run test</b>. If the browser asks to let this site connect to devices on your network or computer, click <b>Allow</b>.</li>
+</ol>
+
+<button id="run">Run test</button>
+<ul id="steps"></ul>
+
+<p><b>Results to send back</b> (select all and copy):</p>
+<textarea id="summary" readonly></textarea>
+
+<script>
+const URL_ON_LAPTOP = 'http://localhost/sql-tutor-test.php';
+const steps = document.getElementById('steps');
+const summary = document.getElementById('summary');
+const lines = [];
+
+function show(kind, text, why) {
+  const li = document.createElement('li');
+  li.className = kind;
+  li.textContent = (kind === 'pass' ? '✓ ' : kind === 'fail' ? '✗ ' : '• ') + text;
+  if (why) { const s = document.createElement('span'); s.className = 'why'; s.textContent = why; li.append(s); }
+  steps.append(li);
+  lines.push((kind === 'pass' ? 'PASS ' : kind === 'fail' ? 'FAIL ' : 'INFO ') + text + (why ? ' (' + why + ')' : ''));
+  summary.value = lines.join('\n');
+}
+
+function browserName() {
+  const ua = navigator.userAgent;
+  const pick = (re, name) => { const m = ua.match(re); return m ? name + ' ' + m[1] : null; };
+  return pick(/Edg\/([\d.]+)/, 'Edge') || pick(/Firefox\/([\d.]+)/, 'Firefox') ||
+         pick(/Chrome\/([\d.]+)/, 'Chrome') || pick(/Version\/([\d.]+).*Safari/, 'Safari') || ua;
+}
+
+async function permissionState() {
+  // Newer Chrome/Edge split the permission; older versions used one name. Others don't have it.
+  for (const name of ['loopback-network', 'local-network-access', 'local-network']) {
+    try { const p = await navigator.permissions.query({ name }); return name + ': ' + p.state; } catch (e) { /* not known */ }
+  }
+  return 'not reported by this browser';
+}
+
+async function run() {
+  const button = document.getElementById('run');
+  button.disabled = true;
+  steps.innerHTML = '';
+  lines.length = 0;
+
+  show('info', 'Browser: ' + browserName(), navigator.platform);
+  show('info', 'Page address: ' + location.origin);
+  show('info', 'Local-network permission before the test: ' + await permissionState());
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000); // leaves time to answer a permission prompt
+  try {
+    const response = await fetch(URL_ON_LAPTOP, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'version' }),
+      signal: controller.signal,
+      targetAddressSpace: 'loopback', // tells newer Chrome/Edge this goes to this computer
+    });
+    clearTimeout(timer);
+    show('pass', 'The page reached sql-tutor-test.php on this computer (HTTP ' + response.status + ').');
+    const data = await response.json();
+    if (data.ok) {
+      show('pass', 'MariaDB answered: version ' + data.mariadb, 'PHP ' + data.php + ', allowed origin ' + data.origin);
+      show('pass', 'Everything works in this browser.');
+    } else if (data.step === 'mariadb') {
+      show('fail', 'PHP ran, but it could not connect to MariaDB.', data.error + ' (Is MySQL started in XAMPP? Does root have a password?)');
+    } else {
+      show('fail', 'sql-tutor-test.php refused this page.', data.error);
+    }
+  } catch (error) {
+    clearTimeout(timer);
+    show('fail', 'The page could not read an answer from ' + URL_ON_LAPTOP, String(error));
+    // Find out why: can the browser reach the computer at all, without reading the answer?
+    try {
+      await fetch(URL_ON_LAPTOP, { mode: 'no-cors', targetAddressSpace: 'loopback' });
+      show('info', 'Apache did answer, so the browser blocked reading it.',
+        'Likely the CORS headers, or the browser does not let web pages read from this computer.');
+    } catch (e2) {
+      show('info', 'The browser could not reach Apache at all.',
+        'Apache stopped, the file not in htdocs, the permission blocked, or the browser does not allow it. ' + String(e2));
+    }
+  }
+  show('info', 'Local-network permission after the test: ' + await permissionState());
+  button.disabled = false;
+}
+
+document.getElementById('run').addEventListener('click', run);
+</script>
+</body>
+</html>
