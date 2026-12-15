@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL-Tutor setup help</title>
+<style>
+  :root { --text: #1f2933; --muted: #52606d; --accent: #2563eb; --border: #d9e2ec; --soft: #f5f7fa; --warn-bg: #fff8e6; --warn: #b7791f; }
+  body { font-family: system-ui, "Segoe UI", sans-serif; color: var(--text); line-height: 1.55; margin: 0; background: #e9edf1; }
+  main { max-width: 860px; margin: 24px auto; padding: 28px 36px 36px; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 34px 0 10px; padding-top: 18px; border-top: 1px solid var(--border); }
+  h3 { font-size: 1rem; margin: 22px 0 8px; }
+  .lead { color: var(--muted); margin-top: 0; }
+  a { color: var(--accent); }
+  code, .path { font-family: Consolas, Menlo, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: 0.92em; }
+  li { margin-bottom: 6px; }
+  .note { background: var(--warn-bg); border-left: 4px solid var(--warn); padding: 10px 14px; border-radius: 4px; margin: 14px 0; }
+  .button { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: 8px 18px; border-radius: 6px; font-weight: 600; }
+  /* One browser per row: the screenshot at its real size, the instructions beside it. */
+  .browsers { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+  figure { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; background: var(--soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; }
+  figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+  figcaption { font-size: 0.95rem; min-width: 180px; }
+  @media (max-width: 760px) { figure { grid-template-columns: 1fr; } }
+  figcaption b:first-child { display: block; font-size: 1rem; margin-bottom: 2px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+<h1>SQL-Tutor setup help</h1>
+<p class="lead">SQL-Tutor runs in your browser and practices SQL on the MariaDB database in XAMPP on your own computer.</p>
+<p><a class="button" href="./">Open SQL-Tutor</a></p>
+
+<h2>What you need</h2>
+<ul>
+  <li><b>XAMPP</b>, with <b>Apache</b> and <b>MySQL</b> started in the XAMPP Control Panel.</li>
+  <li><b>Chrome, Edge or Firefox.</b> On a Mac, use Chrome or Firefox (Safari has not been tested yet).</li>
+</ul>
+
+<h2>One-time setup: put sql-tutor-db.php in XAMPP</h2>
+<p>This small file lets SQL-Tutor talk to MariaDB on your computer. It only answers SQL-Tutor, and only on your computer. SQL-Tutor never changes your database.</p>
+<ol>
+  <li>Download <a href="sql-tutor-db.php" download>sql-tutor-db.php</a>.</li>
+  <li>Move it into XAMPP's <b>htdocs</b> folder:
+    <ul>
+      <li>Windows: <span class="path">C:\xampp\htdocs</span></li>
+      <li>Mac: <span class="path">/Applications/XAMPP/xamppfiles/htdocs</span></li>
+    </ul>
+  </li>
+  <li>Check it: open <a href="http://localhost/sql-tutor-db.php" target="_blank" rel="noopener">http://localhost/sql-tutor-db.php</a>. It should say <i>"SQL-Tutor's database file is installed correctly and Apache is running."</i></li>
+</ol>
+<div class="note">
+  <b>The name must be exactly <code>sql-tutor-db.php</code>.</b> Windows often hides the end of file names, so a download can quietly become <code>sql-tutor-db.php.txt</code>, or <code>sql-tutor-db (1).php</code> if you downloaded it twice. If the check in step 3 says "Not Found", look at the file's full name (in File Explorer: View &rarr; Show &rarr; File name extensions).
+</div>
+<p>When SQL-Tutor is updated, it may tell you <i>"Your sql-tutor-db.php is out of date."</i> Then download the file again and replace the old one in <b>htdocs</b>.</p>
+
+<h2>Each time you use SQL-Tutor</h2>
+<ol>
+  <li>In the XAMPP Control Panel, start <b>Apache</b> and <b>MySQL</b>.</li>
+  <li>Open <a href="./">https://sovando.github.io/sql-tutor/</a> (bookmark it).</li>
+  <li>Click <b>Connect</b>, then choose a schema.</li>
+</ol>
+
+<h2>The first time you click Connect: click Allow</h2>
+<p>Your browser asks whether <b>sovando.github.io</b> may <i>"access other apps and services on this device"</i>. That is SQL-Tutor asking to reach XAMPP's MariaDB on your computer, and nothing else. <b>Click the button labeled Allow.</b> The buttons are in a different order in each browser, so read the label:</p>
+<div class="browsers">
+  <figure>
+    <img src="img/chrome-prompt.png" alt="Chrome's prompt: sovando.github.io wants to access other apps and services on this device, with Allow on the left and Block on the right">
+    <figcaption><b>Chrome</b>Click <b>Allow</b> (on the left).</figcaption>
+  </figure>
+  <figure>
+    <img src="img/edge-prompt.png" alt="Edge's prompt: sovando.github.io wants to access other apps and services on this device, with Block on the left and Allow on the right">
+    <figcaption><b>Edge</b>Click <b>Allow</b> (on the <b>right</b>).</figcaption>
+  </figure>
+  <figure>
+    <img src="img/firefox-prompt.png" alt="Firefox's prompt with a 'Remember my choice for this site' checkbox, Allow on the left and Block on the right">
+    <figcaption><b>Firefox</b>First tick <b>Remember my choice for this site</b>, then click <b>Allow</b> (on the left). Without the tick, Firefox asks again next time.</figcaption>
+  </figure>
+</div>
+
+<h2>If you clicked Block by mistake</h2>
+<p>SQL-Tutor will say <i>"Your browser is blocking SQL-Tutor from reaching XAMPP on this computer."</i> To undo it, click the icon at the left of the address bar, then:</p>
+<div class="browsers">
+  <figure>
+    <img src="img/chrome-unblock.png" alt="Chrome's site panel, opened from the sliders icon, with Apps on device and the Reset permissions button highlighted">
+    <figcaption><b>Chrome</b>Click the <b>sliders</b> icon. Under <b>Apps on device</b>, click <b>Reset permissions</b>.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/edge-unblock.png" alt="Edge's site panel, opened from the lock icon, with Apps on device and the Reset to default button highlighted">
+    <figcaption><b>Edge</b>Click the <b>lock</b> icon. Under <b>Apps on device</b>, click <b>Reset to default</b>.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/firefox-unblock.png" alt="Firefox's permissions panel showing Access this device: Blocked Temporarily, with an x to clear it">
+    <figcaption><b>Firefox</b>Click the <b>sliders</b> icon. Next to <b>Access this device</b>, click the <b>&times;</b>.</figcaption>
+  </figure>
+</div>
+<p>Then reload the SQL-Tutor page, click <b>Connect</b> again, and this time click <b>Allow</b>.</p>
+
+<h2>If something doesn't work</h2>
+<table>
+  <tr><th>SQL-Tutor says</th><th>What to do</th></tr>
+  <tr><td>"SQL-Tutor could not reach XAMPP on this computer."</td><td>Start <b>Apache</b> in the XAMPP Control Panel. Check that <code>sql-tutor-db.php</code> is in <b>htdocs</b> with exactly that name: <a href="http://localhost/sql-tutor-db.php" target="_blank" rel="noopener">http://localhost/sql-tutor-db.php</a> should say "installed correctly".</td></tr>
+  <tr><td>"Could not reach MariaDB."</td><td>Start <b>MySQL</b> in the XAMPP Control Panel, then click Connect again.</td></tr>
+  <tr><td>"Your browser is blocking SQL-Tutor…"</td><td>See <b>If you clicked Block by mistake</b> above.</td></tr>
+  <tr><td>"Your sql-tutor-db.php is out of date."</td><td>Download <a href="sql-tutor-db.php" download>sql-tutor-db.php</a> again, replace the old one in <b>htdocs</b>, and reload SQL-Tutor.</td></tr>
+  <tr><td>The page looks old after an update</td><td>Press <b>Ctrl+F5</b> (Windows) or <b>Cmd+Shift+R</b> (Mac).</td></tr>
+</table>
+</main>
+</body>
+</html>

@@ -7,7 +7,7 @@
  * the browser (SQLite via sql.js, or Postgres via PGlite), and the editor,
  * feedback and preview panes will not need to change.
  *
- *   connect(settings)             -> { serverVersion }
+ *   connect(settings)             -> { serverVersion, fileHash }  (fileHash: fingerprint of the PHP file)
  *   listSchemas()                 -> [ "schemaName", ... ]
  *   listTables(schema)            -> [ { name, type: "table" | "view" }, ... ]
  *   getColumns(schema, tables)    -> { tableName: [ { name, type, key, fk: ["table.column", ...] }, ... ], ... }
@@ -92,7 +92,7 @@ export function createMariaDbAdapter(apiUrl = 'api/db.php', { hosted = false } =
       connection = settings;
       try {
         const data = await call('connect');
-        return { serverVersion: data.serverVersion };
+        return { serverVersion: data.serverVersion, fileHash: data.fileHash || null };
       } catch (err) {
         connection = null;
         throw err;

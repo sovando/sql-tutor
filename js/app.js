@@ -236,6 +236,32 @@ async function localAccessPermission() {
   return 'unknown';
 }
 
+/** A link to the setup page (opens in a new tab). */
+function setupLink(text = 'Setup help') {
+  const link = el('a', 'setup-link', text);
+  link.href = 'setup.html';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  return link;
+}
+
+/**
+ * Hosted only: is the student's sql-tutor-db.php the same file this site publishes?
+ * Compares the fingerprint the student's copy reported with one of the site's copy.
+ * When it can't tell (e.g. no internet), it says yes rather than worry the student.
+ */
+async function dbFileIsCurrent(studentHash) {
+  try {
+    const response = await fetch('sql-tutor-db.php', { cache: 'no-cache' });
+    if (!response.ok) return true;
+    const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+    const siteHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return siteHash === studentHash;
+  } catch {
+    return true;
+  }
+}
+
 /** Before the browser's permission prompt: what it is and which button to click. */
 function showAllowNote(fb) {
   return showMessage(
@@ -264,6 +290,7 @@ function showBlockedHelp(fb) {
     'Reload this page and click Connect again. When the browser asks, click the button labeled Allow.',
   ].forEach((step) => steps.append(el('li', null, step)));
   box.append(steps);
+  box.append(setupLink('Setup help (with pictures)'));
 }
 
 async function handleConnect(event) {
@@ -286,7 +313,7 @@ async function handleConnect(event) {
   if (permission === 'prompt') allowNote = showAllowNote(fb);
 
   try {
-    const { serverVersion } = await db.connect({
+    const { serverVersion, fileHash } = await db.connect({
       host: ui.host.value.trim(),
       port: Number(ui.port.value) || 3306,
       user: ui.user.value.trim(),
@@ -295,6 +322,15 @@ async function handleConnect(event) {
     state.connected = true;
     setStatus(`Connected (MariaDB ${serverVersion.split('-')[0]})`, 'on');
     await loadSchemas();
+    if (IS_HOSTED && !(await dbFileIsCurrent(fileHash))) {
+      const box = showMessage(
+        fb,
+        'warning',
+        'Your sql-tutor-db.php is out of date: SQL-Tutor has been updated since you downloaded it. ' +
+          "Download the new one, replace the old one in XAMPP's htdocs folder, and reload this page."
+      );
+      box.append(setupLink('Setup help: download sql-tutor-db.php'));
+    }
   } catch (err) {
     state.connected = false;
     setStatus('Not connected', 'off');
@@ -304,6 +340,7 @@ async function handleConnect(event) {
       showBlockedHelp(fb);
     } else {
       showError(fb, err);
+      if (IS_HOSTED && err.unreachable) fb.lastElementChild?.append(setupLink());
     }
   } finally {
     allowNote?.remove(); // the prompt has been answered

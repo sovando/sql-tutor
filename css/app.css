@@ -197,6 +197,9 @@ button.primary:hover:not(:disabled) { background: var(--accent-dark); }
 .status-off { color: var(--muted); }
 .status-busy { color: var(--warn); }
 .status-on { color: var(--ok); }
+.setup-help { font-size: 0.85rem; margin: 6px 0 0; }
+.setup-help a, .setup-link { color: var(--accent); }
+.message .setup-link { display: inline-block; margin-top: 6px; }
 
 label.table-option {
   display: flex;

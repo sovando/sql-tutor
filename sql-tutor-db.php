@@ -649,7 +649,13 @@ switch ($action) {
 
     case 'connect':
         $pdo = connect($connection);
-        respond(['ok' => true, 'serverVersion' => (string)$pdo->query('SELECT VERSION()')->fetchColumn()]);
+        respond([
+            'ok'            => true,
+            'serverVersion' => (string)$pdo->query('SELECT VERSION()')->fetchColumn(),
+            // Fingerprint of this file. The hosted page compares it with the sql-tutor-db.php
+            // it publishes, to tell students when their copy is out of date.
+            'fileHash'      => hash_file('sha256', __FILE__),
+        ]);
 
     case 'listSchemas':
         $pdo = connect($connection);
