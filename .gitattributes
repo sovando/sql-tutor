@@ -1,0 +1,7 @@
+# Store text files with standard (LF) line endings in the repository,
+# so Windows, Mac and WSL copies never show false "every line changed" diffs.
+* text=auto eol=lf
+
+# Windows batch scripts need Windows (CRLF) line endings to run correctly.
+*.bat text eol=crlf
+*.cmd text eol=crlf

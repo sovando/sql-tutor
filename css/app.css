@@ -1,0 +1,619 @@
+/* sql-tutor styles */
+
+/* =====================================================================
+   INSTRUCTOR SETTINGS
+   Change these values to adjust the layout. Students never see them
+   in the sql-tutor screen.
+
+   --min-window-height
+       The page never gets shorter than this. If the browser window is
+       shorter, the whole page scrolls instead of squeezing the panes.
+
+   --columns-share, --preview-share, --editor-share, --feedback-share
+       How the height of the right side is shared between the 4 panes.
+       All set to 1fr means each pane gets 25% of the height.
+       Example: set --feedback-share to 2fr to give Feedback twice the
+       height of each of the other panes.
+       When the Columns pane is collapsed, the other 3 panes share all
+       of the height the same way (1fr each = a third each).
+
+   The connection fields are locked or unlocked in js/app.js
+   (CONNECTION_LOCKED).
+   ===================================================================== */
+:root {
+  --min-window-height: 680px;
+
+  --columns-share: 1fr;
+  --preview-share: 1fr;
+  --editor-share: 1fr;
+  --feedback-share: 1fr;
+}
+/* ===================== end of instructor settings ==================== */
+
+:root {
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --border: #d5dbe1;
+  --text: #1f2933;
+  --muted: #5f6b7a;
+  --accent: #2563eb;
+  --accent-dark: #1d4ed8;
+  --ok: #15803d;
+  --ok-bg: #ecfdf3;
+  --warn: #a15c07;
+  --warn-bg: #fff8e6;
+  --err: #b91c1c;
+  --err-bg: #fef2f2;
+  --info-bg: #eff6ff;
+  --fk: #7c3aed;
+  --tab-area: #e9edf1; /* background of the tabbed area and the selected tab */
+  --lesson-area: #dfe4e9; /* slightly darker: around the panes inside "Learning SQL by Examples" */
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  min-height: var(--min-window-height);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+h2 {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+h2 label { display: inline; margin: 0; font-size: inherit; cursor: pointer; }
+
+.hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+.placeholder { color: var(--muted); font-style: italic; margin: 0; }
+
+/* ---------- overall layout ---------- */
+
+.app {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  height: max(100vh, var(--min-window-height));
+  transition: grid-template-columns 0.2s ease;
+}
+
+/* Left pane minimized: a narrow strip with the » button and the connection dot. */
+/* The strip is sized so that ▶ sits exactly where ◀ is when the pane is open. */
+.app.sidebar-collapsed { grid-template-columns: 74px 1fr; }
+
+/* ---------- left pane ---------- */
+
+/* A 12px gap at the top, left and bottom shows the page background,
+   matching the gaps around the right-side panes. */
+.sidebar {
+  margin: 12px 0 12px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* The ◀ button at the top left, then the title. ◀ (open) and ▶ (minimized)
+   sit in nearly the same spot, so the mouse barely moves between them. */
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.brand { font-size: 1.35rem; margin: 0; white-space: nowrap; }
+
+.icon-button {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: rgba(37, 99, 235, 0.7); /* the Connect / Run blue, partly see-through */
+}
+.icon-button:hover:not(:disabled) { color: var(--accent); }
+
+.status-dot {
+  display: none; /* only shown when the left pane is minimized */
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.status-dot-on { background: var(--ok); }
+.status-dot-busy { background: var(--warn); }
+
+.app.sidebar-collapsed .sidebar {
+  padding: 18px 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+.app.sidebar-collapsed .sidebar-top { margin: 0 0 12px; }
+.app.sidebar-collapsed .brand,
+.app.sidebar-collapsed .sidebar-content { display: none; }
+.app.sidebar-collapsed .status-dot { display: block; }
+
+.panel { margin-bottom: 22px; }
+
+label { display: block; font-size: 0.85rem; margin-bottom: 8px; }
+
+input, select {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+}
+
+/* Connection settings: the 4 fields fold away under their title. */
+.connection-details > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.connection-details[open] > summary { margin-bottom: 8px; }
+
+input:disabled {
+  background: #f0f3f6;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+
+.status { font-size: 0.85rem; margin: 10px 0 0; }
+.status::before { content: "● "; }
+.status-off { color: var(--muted); }
+.status-busy { color: var(--warn); }
+.status-on { color: var(--ok); }
+
+label.table-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+label.table-option input { display: inline; width: auto; margin: 0; }
+
+/* ---------- right side: 4 panes of fixed height ---------- */
+
+/* ---------- right side: tabs ---------- */
+
+.right-side {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  min-width: 0;      /* lets wide tables scroll instead of stretching the page */
+  min-height: 0;
+}
+
+.tab-bar { display: flex; gap: 4px; flex: 0 0 auto; }
+
+.tab {
+  padding: 7px 18px;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.tab:hover:not(:disabled) { border-color: var(--border); } /* tabs keep a grey outline on hover */
+.tab:hover:not(.active) { color: var(--text); }
+/* The selected tab joins the area below it, like a folder tab. */
+.tab.active {
+  position: relative;
+  top: 1px;
+  background: var(--tab-area);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tab-panels {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  padding: 12px;
+  background: var(--tab-area);
+  border: 1px solid var(--border);
+  border-radius: 0 6px 6px 6px;
+}
+.tab-panels > [hidden] { display: none !important; }
+
+.learning-panel { flex: 1 1 auto; display: flex; min-width: 0; }
+/* The Learning area: topic tabs on top, the selected topic fills the rest. */
+.pane.learning-pane {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--lesson-area);
+}
+
+/* Topic tabs inside "Learning SQL by Examples": an underline style, so they
+   look different from the folder-style tabs above them. */
+.subtab-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 24px;
+  margin-bottom: 14px;
+  background: var(--lesson-area);
+  border-bottom: 1px solid var(--border);
+}
+.subtab {
+  padding: 10px 2px 7px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.subtab:hover:not(:disabled) { border-color: transparent; color: var(--text); }
+.subtab:hover:not(.active) { border-bottom-color: var(--border); }
+.subtab.active { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); }
+.lesson { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.lesson[hidden] { display: none; }
+
+/* 1: INTRO: topics and examples on the left; Your SQL and Feedback on the right.
+   Each area scrolls inside itself. */
+#lesson-intro { display: flex; overflow: hidden; }
+#lesson-intro[hidden] { display: none; }
+.lesson-layout {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  padding-bottom: 2px;
+}
+.lesson-practice {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+/* In the narrower INTRO column: "Your SQL" and Run on one line,
+   the (fixed) practice settings as one compact line below. */
+/* Topics & examples: completed and current topic bars at the top (the open
+   one fills the space), locked bars stacked at the bottom with small gaps. */
+.lesson-topics { display: flex; flex-direction: column; overflow: hidden; }
+.topics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0 8px;
+}
+.topics-header h2 { margin: 0; }
+.start-over { font-size: 0.8rem; color: var(--accent); }
+.topics-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+}
+.topic { flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; }
+.topic.open { flex: 1 1 auto; min-height: 120px; }
+.topic:not(.locked) + .topic.locked { margin-top: auto; } /* locked bars sit at the bottom */
+.topic-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 600;
+  background: #f7f9fb;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.topic.current .topic-bar { background: var(--info-bg); border-color: rgba(37, 99, 235, 0.45); }
+.topic.open .topic-bar { background: var(--info-bg); border-radius: 6px 6px 0 0; }
+.topic.locked .topic-bar,
+.topic.locked .topic-bar:disabled { background: #f0f3f6; color: var(--muted); opacity: 0.75; }
+.topic-icon {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.topic-check { color: var(--ok); font-weight: 700; }
+.topic-arrow { color: var(--accent); }
+.topic-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+}
+.topic-done { margin-top: 12px; }
+
+/* Example SQL lines in a topic (for reading; students type them in Practice). */
+.sql-examples {
+  margin: 0;
+  font-family: Consolas, Menlo, "Courier New", monospace;
+  font-size: 0.95rem;
+  line-height: 1.75;
+  white-space: pre-wrap; /* a long line wraps instead of being cut off */
+}
+.sql-examples code { display: block; font-family: inherit; }
+.sql-examples .comment-line { padding-left: 2ch; margin-bottom: 2px; } /* wrapped text stays indented */
+.sql-keyword { color: #770088; font-weight: 700; } /* the editor's keyword color */
+.sql-comment { color: var(--muted); font-style: italic; }
+.topics-finished { margin: 4px 0 0; font-size: 0.85rem; color: var(--ok); }
+
+.lesson-practice .pane-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  row-gap: 6px;
+}
+.lesson-practice .practice {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-left: 0;
+  font-size: 0.76rem;
+}
+/* Each setting in its own light box: JOIN at the left, WHERE at the right,
+   INSERT evenly between them. */
+.lesson-practice .practice { justify-content: space-between; column-gap: 8px; row-gap: 6px; font-size: 0.72rem; }
+.lesson-practice .practice-group,
+.lesson-practice .practice-group + .practice-group {
+  padding: 2px 6px;
+  gap: 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  justify-content: center; /* text centered in its box */
+}
+/* The boxes always stretch to fill the row edge to edge. If all three don't
+   fit on one line (js/app.js adds "wrapped"), JOIN and INSERT share the first
+   line and WHERE fills the whole second line. */
+.lesson-practice .practice .practice-group { flex: 1 1 auto; }
+.lesson-practice .practice.wrapped .practice-group:last-child { flex-basis: 100%; }
+.practice label:has(input:disabled) { cursor: not-allowed; }
+
+/* ---------- SQL Sandbox tab: 4 panes of fixed height ---------- */
+
+.workspace {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-rows:
+    minmax(0, var(--columns-share))
+    minmax(0, var(--preview-share))
+    minmax(0, var(--editor-share))
+    minmax(0, var(--feedback-share));
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A collapsed Columns or Preview pane shrinks to its title; the open panes share the rest. */
+.workspace.columns-collapsed {
+  grid-template-rows:
+    auto
+    minmax(0, var(--preview-share))
+    minmax(0, var(--editor-share))
+    minmax(0, var(--feedback-share));
+}
+.workspace.preview-collapsed {
+  grid-template-rows:
+    minmax(0, var(--columns-share))
+    auto
+    minmax(0, var(--editor-share))
+    minmax(0, var(--feedback-share));
+}
+.workspace.columns-collapsed.preview-collapsed {
+  grid-template-rows:
+    auto
+    auto
+    minmax(0, var(--editor-share))
+    minmax(0, var(--feedback-share));
+}
+
+/* Each pane keeps its height; content that doesn't fit scrolls inside it,
+   with the scrollbar at the right. The pane's title stays visible. */
+.pane {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 12px 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pane > h2,
+.pane > summary,
+.pane-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  padding-top: 10px;
+  padding-bottom: 8px;
+  margin: 0;
+}
+
+.pane-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+/* Practice settings in the editor pane header */
+.practice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin-left: auto;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.practice-group { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; }
+.practice-group + .practice-group { border-left: 1px solid var(--border); }
+.practice-label { font-weight: 600; color: var(--text); }
+.practice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: inherit;
+  cursor: pointer;
+}
+.practice input { display: inline; width: auto; margin: 0; }
+.practice input:disabled + * , .practice label:has(input:disabled) { cursor: not-allowed; }
+.pane-header h2 { margin: 0; }
+.buttons { display: flex; gap: 8px; }
+
+/* Collapsible pane titles (Columns, Preview): click to hide or show the pane. */
+.pane > summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+/* Columns pane: table blocks side by side, with space between them.
+   The row scrolls sideways when the blocks don't fit. */
+.columns-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.columns-row > table { flex: 0 0 auto; }
+
+table.column-block th.table-name {
+  background: var(--accent);
+  color: #fff;
+  text-align: center;
+}
+table.column-block td.col-type { font-family: var(--mono); color: var(--muted); }
+
+.tag {
+  font-size: 0.68rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 0 4px;
+  margin-left: 4px;
+}
+.tag-pk { color: var(--warn); border-color: var(--warn); }
+.tag-fk { color: var(--fk); border-color: var(--fk); cursor: help; }
+.tag-statement { color: var(--accent); border-color: var(--accent); font-weight: 400; cursor: help; }
+th.table-name .tag-statement { color: #fff; border-color: rgba(255, 255, 255, 0.75); }
+
+/* Preview pane: one table's preview under another.
+   Each preview scrolls sideways only if that table is too wide. */
+.preview-table + .preview-table { margin-top: 18px; }
+.preview-table h3 { font-size: 0.95rem; margin: 0 0 4px; }
+.preview-note { font-size: 0.8rem; color: var(--muted); margin: 4px 0 0; }
+.error-text { color: var(--err); }
+
+/* Editor pane: the SQL editor fills the pane and scrolls inside itself. */
+.editor-pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.editor-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.editor-host .cm-editor { height: 100%; }
+.editor-host .cm-editor.cm-focused { outline: 2px solid var(--accent); outline-offset: -1px; }
+.editor-host .cm-scroller { font: 15px/1.5 var(--mono); }
+.editor-host .cm-placeholder { color: var(--muted); font-style: italic; }
+
+/* ---------- feedback messages ---------- */
+
+.message {
+  border-left: 4px solid var(--accent);
+  background: var(--info-bg);
+  padding: 8px 10px;
+  border-radius: 0 4px 4px 0;
+  margin-bottom: 8px;
+}
+.message p { margin: 0; }
+.message-success { border-color: var(--ok); background: var(--ok-bg); }
+.message-warning { border-color: var(--warn); background: var(--warn-bg); }
+.message-error { border-color: var(--err); background: var(--err-bg); }
+.message-detail {
+  margin-top: 4px !important;
+  font: 0.8rem/1.4 var(--mono);
+  color: var(--muted);
+}
+
+.message-buttons { display: flex; gap: 8px; margin-top: 8px; }
+
+.result-caption { margin: 6px 0 4px; font-size: 0.9rem; }
+.feedback .table-scroll { margin-bottom: 8px; }
+
+/* ---------- data tables ---------- */
+
+.table-scroll { overflow-x: auto; max-width: 100%; }
+
+table.data {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+table.data th, table.data td {
+  border: 1px solid var(--border);
+  padding: 3px 9px;
+  text-align: left;
+  white-space: nowrap;
+}
+table.data th { background: #f0f3f6; font-weight: 600; }
+table.data td.null { color: var(--muted); font-style: italic; }
