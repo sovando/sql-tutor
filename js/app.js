@@ -243,7 +243,8 @@ function showAllowNote(fb) {
     'info',
     `Your browser will now ask whether ${location.hostname} may "access other apps and services on ` +
       'this device". This lets SQL-Tutor reach MariaDB in XAMPP on your laptop, and nothing else. ' +
-      'Click the button labeled Allow (in Chrome it is on the left, in Edge on the right).'
+      'Click the button labeled Allow (on the left in Chrome and Firefox, on the right in Edge). ' +
+      'In Firefox, first tick "Remember my choice for this site".'
   );
 }
 
@@ -257,10 +258,10 @@ function showBlockedHelp(fb) {
   );
   const steps = el('ol', 'message-steps');
   [
-    'Click the icon at the left of the address bar (sliders in Chrome, a lock in Edge and Firefox).',
-    'Find the permission about apps and services on this device (local network), and set it to ' +
-      'Allow, or click Reset permissions. In Firefox, click the × next to the blocked permission.',
-    'Reload this page and click Connect again. If the browser asks, click the button labeled Allow.',
+    'Click the icon at the left of the address bar: sliders in Chrome and Firefox, a lock in Edge.',
+    'Chrome: under "Apps on device", click "Reset permissions". Edge: under "Apps on device", ' +
+      'click "Reset to default". Firefox: next to "Access this device", click the ×.',
+    'Reload this page and click Connect again. When the browser asks, click the button labeled Allow.',
   ].forEach((step) => steps.append(el('li', null, step)));
   box.append(steps);
 }
