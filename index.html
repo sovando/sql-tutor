@@ -10,7 +10,7 @@
 <body>
   <div class="app">
 
-    <!-- LEFT PANE: connection, schema, tables -->
+    <!-- COLUMN 1: connection, schema, tables -->
     <aside class="sidebar" id="sidebar">
       <!-- The ◀ / ▶ button hides or shows the left pane. -->
       <div class="sidebar-top">
@@ -21,6 +21,8 @@
       </div>
       <!-- Connection dot: only shown when the pane is minimized. -->
       <span id="sidebar-status-dot" class="status-dot status-dot-off" title="Not connected"></span>
+      <!-- Label: only shown when the pane is minimized. -->
+      <h2 class="column-title sidebar-label">CONNECT &amp; SELECT TABLE(s)</h2>
 
       <div id="sidebar-content" class="sidebar-content">
 
@@ -56,32 +58,77 @@
       </div>
     </aside>
 
-    <!-- RIGHT SIDE: tabs. "SQL Sandbox" holds columns, preview, editor and feedback. -->
-    <div class="right-side">
-      <div class="tab-bar" role="tablist" aria-label="SQL-Tutor sections">
-        <button type="button" class="tab active" role="tab" id="tab-sandbox"
-          aria-selected="true" aria-controls="panel-sandbox">SQL Sandbox</button>
-        <button type="button" class="tab" role="tab" id="tab-learning"
-          aria-selected="false" aria-controls="panel-learning" tabindex="-1">Learning SQL by Examples</button>
+    <!-- COLUMN 2: the columns and first rows of the tables being worked with -->
+    <section class="column tables-column" id="tables-column" aria-label="Columns and Preview">
+      <div class="column-top">
+        <!-- The ◀ / ▶ button hides or shows this column. -->
+        <button type="button" id="tables-toggle" class="icon-button"
+          aria-controls="tables-content" aria-expanded="true"
+          aria-label="Hide Columns & Preview" title="Hide Columns & Preview">&#9664;&#xFE0E;</button>
+        <h2 class="column-title">Columns & Preview</h2>
       </div>
+      <div class="column-content tables-content" id="tables-content">
+        <details id="columns-pane" class="pane" open>
+          <summary>Columns</summary>
+          <div id="columns-row" class="columns-row">
+            <p class="placeholder">Connect and choose a schema to get started.</p>
+          </div>
+        </details>
 
-      <div class="tab-panels">
-    <main class="workspace" id="panel-sandbox" role="tabpanel" aria-labelledby="tab-sandbox">
+        <details id="preview-pane" class="pane preview-pane" open>
+          <summary>Preview <span class="hint">(first 3 rows of each table)</span> <span id="preview-source" class="hint"></span></summary>
+          <div id="preview-list">
+            <p class="placeholder">Connect and choose a schema to get started.</p>
+          </div>
+        </details>
+      </div>
+    </section>
 
-      <details id="columns-pane" class="pane" open>
-        <summary>Columns</summary>
-        <div id="columns-row" class="columns-row">
-          <p class="placeholder">Connect and choose a schema to get started.</p>
+    <!-- Drag to share the width between columns 2 and 3 (double-click: equal). -->
+    <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+      aria-label="Resize Columns &amp; Preview" title="Drag to resize. Double-click for equal widths."></div>
+
+    <!-- COLUMN 3: topics and examples -->
+    <section class="column lessons-column" id="lessons-column" aria-label="Learning SQL by Examples">
+      <div class="column-top">
+        <!-- The ◀ / ▶ button hides or shows this column. -->
+        <button type="button" id="lessons-toggle" class="icon-button"
+          aria-controls="lessons-content" aria-expanded="true"
+          aria-label="Hide Learning SQL by Examples" title="Hide Learning SQL by Examples">&#9664;&#xFE0E;</button>
+        <h2 class="column-title">Learning SQL by Examples</h2>
+      </div>
+      <div class="column-content" id="lessons-content">
+        <!-- Topic tabs. The last one used is remembered by the browser. -->
+        <div class="subtab-bar" role="tablist" aria-label="Learning topics">
+          <button type="button" class="subtab active" role="tab" id="subtab-intro"
+            aria-selected="true" aria-controls="lesson-intro">1: INTRO</button>
+          <button type="button" class="subtab" role="tab" id="subtab-join"
+            aria-selected="false" aria-controls="lesson-join" tabindex="-1">2: JOIN</button>
+          <button type="button" class="subtab" role="tab" id="subtab-aggregating"
+            aria-selected="false" aria-controls="lesson-aggregating" tabindex="-1">3: AGGREGATING</button>
         </div>
-      </details>
 
-      <details id="preview-pane" class="pane preview-pane" open>
-        <summary>Preview <span class="hint">(first 3 rows of each table)</span> <span id="preview-source" class="hint"></span></summary>
-        <div id="preview-list">
-          <p class="placeholder">Connect and choose a schema to get started.</p>
+        <div class="lesson" id="lesson-intro" role="tabpanel" aria-labelledby="subtab-intro">
+          <section class="pane lesson-topics">
+            <div class="topics-header">
+              <h2>Topics &amp; examples</h2>
+              <a href="#" id="topics-start-over" class="start-over" hidden>Start over</a>
+            </div>
+            <!-- The topic bars are built by js/intro-topics.js -->
+            <div id="intro-topics" class="topics-list"></div>
+          </section>
         </div>
-      </details>
+        <div class="lesson" id="lesson-join" role="tabpanel" aria-labelledby="subtab-join" hidden>
+          <p class="placeholder">Examples for this topic are coming soon.</p>
+        </div>
+        <div class="lesson" id="lesson-aggregating" role="tabpanel" aria-labelledby="subtab-aggregating" hidden>
+          <p class="placeholder">Examples for this topic are coming soon.</p>
+        </div>
+      </div>
+    </section>
 
+    <!-- COLUMN 4: the one SQL editor and its Feedback (always shown) -->
+    <main class="work-column">
       <section class="pane editor-pane">
         <div class="pane-header">
           <h2>Your SQL</h2>
@@ -90,6 +137,7 @@
               <span class="practice-label">JOIN:</span>
               <label><input type="radio" name="join-style" value="on" checked> ON</label>
               <label><input type="radio" name="join-style" value="using"> USING</label>
+              <label><input type="radio" name="join-style" value="both"> BOTH</label>
             </span>
             <span class="practice-group">
               <span class="practice-label">INSERT:</span>
@@ -98,7 +146,7 @@
             </span>
             <span class="practice-group">
               <span class="practice-label">WHERE:</span>
-              <label><input type="checkbox" id="require-where" checked> required</label>
+              <label><input type="checkbox" id="require-where" checked> required for UPDATE and DELETE</label>
             </span>
           </div>
           <div class="buttons">
@@ -112,79 +160,7 @@
         <h2>Feedback</h2>
         <div id="feedback" class="feedback" aria-live="polite"></div>
       </section>
-
     </main>
-
-        <section class="learning-panel" id="panel-learning" role="tabpanel" aria-labelledby="tab-learning" hidden>
-          <div class="pane learning-pane">
-            <!-- Topic tabs. The last one used is remembered by the browser. -->
-            <div class="subtab-bar" role="tablist" aria-label="Learning topics">
-              <button type="button" class="subtab active" role="tab" id="subtab-intro"
-                aria-selected="true" aria-controls="lesson-intro">1: INTRO</button>
-              <button type="button" class="subtab" role="tab" id="subtab-join"
-                aria-selected="false" aria-controls="lesson-join" tabindex="-1">2: JOIN</button>
-              <button type="button" class="subtab" role="tab" id="subtab-aggregating"
-                aria-selected="false" aria-controls="lesson-aggregating" tabindex="-1">3: AGGREGATING</button>
-            </div>
-
-            <!-- 1: INTRO: topics with examples on the left; the student types and runs
-                 their own SQL on the right (practice settings fixed). -->
-            <div class="lesson" id="lesson-intro" role="tabpanel" aria-labelledby="subtab-intro">
-              <div class="lesson-layout">
-                <section class="pane lesson-topics">
-                  <div class="topics-header">
-                    <h2>Topics &amp; examples</h2>
-                    <a href="#" id="topics-start-over" class="start-over" hidden>Start over</a>
-                  </div>
-                  <!-- The topic bars are built by js/intro-topics.js -->
-                  <div id="intro-topics" class="topics-list"></div>
-                </section>
-
-                <div class="lesson-practice">
-                  <section class="pane editor-pane">
-                    <div class="pane-header">
-                      <h2>Practice your SQL</h2>
-                      <div class="practice" role="group" aria-label="Practice settings (fixed for these examples)"
-                        title="These settings are fixed for the INTRO examples.">
-                        <span class="practice-group">
-                          <span class="practice-label">JOIN:</span>
-                          <label><input type="radio" name="intro-join-style" value="on" checked disabled> ON</label>
-                          <label><input type="radio" name="intro-join-style" value="using" disabled> USING</label>
-                        </span>
-                        <span class="practice-group">
-                          <span class="practice-label">INSERT:</span>
-                          <label><input type="radio" name="intro-insert-style" value="columns" checked disabled> with column list</label>
-                          <label><input type="radio" name="intro-insert-style" value="nocolumns" disabled> without</label>
-                        </span>
-                        <span class="practice-group">
-                          <span class="practice-label">WHERE:</span>
-                          <label><input type="checkbox" checked disabled> required</label>
-                        </span>
-                      </div>
-                      <div class="buttons">
-                        <button id="intro-run-button" class="primary">Run</button>
-                      </div>
-                    </div>
-                    <div id="intro-editor" class="editor-host"></div>
-                  </section>
-
-                  <section class="pane feedback-pane">
-                    <h2>Feedback</h2>
-                    <div id="intro-feedback" class="feedback" aria-live="polite"></div>
-                  </section>
-                </div>
-              </div>
-            </div>
-            <div class="lesson" id="lesson-join" role="tabpanel" aria-labelledby="subtab-join" hidden>
-              <p class="placeholder">Examples for this topic are coming soon.</p>
-            </div>
-            <div class="lesson" id="lesson-aggregating" role="tabpanel" aria-labelledby="subtab-aggregating" hidden>
-              <p class="placeholder">Examples for this topic are coming soon.</p>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
   </div>
 
   <!-- If index.html was opened by double-clicking it (file:///...), SQL-Tutor can't

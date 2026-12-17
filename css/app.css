@@ -9,19 +9,23 @@
        The page never gets shorter than this. If the browser window is
        shorter, the whole page scrolls instead of squeezing the panes.
 
-   --columns-share, --preview-share, --editor-share, --feedback-share
-       How the height of the right side is shared between the 4 panes.
-       All set to 1fr means each pane gets 25% of the height.
-       Example: set --feedback-share to 2fr to give Feedback twice the
-       height of each of the other panes.
-       When the Columns pane is collapsed, the other 3 panes share all
-       of the height the same way (1fr each = a third each).
+   --work-width
+       The width of the right-hand column (Your SQL and Feedback). It only
+       gets wider when both middle columns are collapsed.
+
+   --columns-share, --preview-share
+       How the height of the "Columns & Preview" column is shared.
+   --editor-share, --feedback-share
+       How the height of the right-hand column is shared.
+       All set to 1fr means each pane in a column gets half. Example: set
+       --feedback-share to 2fr to make Feedback twice as tall as Your SQL.
 
    The connection fields are locked or unlocked in js/app.js
    (CONNECTION_LOCKED).
    ===================================================================== */
 :root {
   --min-window-height: 680px;
+  --work-width: 460px;
 
   --columns-share: 1fr;
   --preview-share: 1fr;
@@ -46,8 +50,7 @@
   --err-bg: #fef2f2;
   --info-bg: #eff6ff;
   --fk: #7c3aed;
-  --tab-area: #e9edf1; /* background of the tabbed area and the selected tab */
-  --lesson-area: #dfe4e9; /* slightly darker: around the panes inside "Learning SQL by Examples" */
+  --column-area: #e2e7ec; /* around the panes inside columns 2 and 3 */
   --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
 }
 
@@ -76,25 +79,21 @@ h2 label { display: inline; margin: 0; font-size: inherit; cursor: pointer; }
 
 .placeholder { color: var(--muted); font-style: italic; margin: 0; }
 
-/* ---------- overall layout ---------- */
+/* ---------- overall layout: 4 columns ---------- */
 
+/* 1 connect | 2 columns & preview | 3 lessons | 4 editor & feedback.
+   A 12px gap between the columns and around the page shows the background. */
 .app {
-  display: grid;
-  grid-template-columns: 250px 1fr;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
   height: max(100vh, var(--min-window-height));
-  transition: grid-template-columns 0.2s ease;
 }
-
-/* Left pane minimized: a narrow strip with the » button and the connection dot. */
-/* The strip is sized so that ▶ sits exactly where ◀ is when the pane is open. */
-.app.sidebar-collapsed { grid-template-columns: 74px 1fr; }
 
 /* ---------- left pane ---------- */
 
-/* A 12px gap at the top, left and bottom shows the page background,
-   matching the gaps around the right-side panes. */
 .sidebar {
-  margin: 12px 0 12px 12px;
+  flex: 0 0 238px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -109,9 +108,10 @@ h2 label { display: inline; margin: 0; font-size: inherit; cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 18px;
+  /* Reaches into the column's 16px padding, so ◀ is exactly where ▶ is when collapsed. */
+  margin: -8px 0 18px -11px;
 }
-.brand { font-size: 1.35rem; margin: 0; white-space: nowrap; }
+.brand { font-size: 1.35rem; line-height: 28px; margin: 0; white-space: nowrap; }
 
 .icon-button {
   flex: 0 0 auto;
@@ -138,16 +138,25 @@ h2 label { display: inline; margin: 0; font-size: inherit; cursor: pointer; }
 .status-dot-busy { background: var(--warn); }
 
 .app.sidebar-collapsed .sidebar {
-  padding: 18px 0 10px;
+  flex-basis: 40px;
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   overflow: hidden;
 }
-.app.sidebar-collapsed .sidebar-top { margin: 0 0 12px; }
+.app.sidebar-collapsed .sidebar-top { margin: 0 0 14px; }
 .app.sidebar-collapsed .brand,
 .app.sidebar-collapsed .sidebar-content { display: none; }
-.app.sidebar-collapsed .status-dot { display: block; }
+.app.sidebar-collapsed .status-dot { display: block; flex: 0 0 auto; }
+/* The label reading down the strip, like columns 2 and 3 when collapsed. */
+.sidebar-label { display: none; text-transform: none; } /* keeps the small "s" in TABLE(s) */
+.app.sidebar-collapsed .sidebar-label {
+  display: block;
+  margin-top: 14px;
+  writing-mode: vertical-rl;
+  overflow: visible;
+}
 
 .panel { margin-bottom: 22px; }
 
@@ -211,72 +220,106 @@ label.table-option {
 }
 label.table-option input { display: inline; width: auto; margin: 0; }
 
-/* ---------- right side: 4 panes of fixed height ---------- */
+/* ---------- columns 2 and 3: collapsible ---------- */
 
-/* ---------- right side: tabs ---------- */
-
-.right-side {
+/* They share the width that columns 1 and 4 leave. Dragging the splitter
+   changes --tables-share (js/app.js). */
+.column {
   display: flex;
   flex-direction: column;
-  padding: 12px;
-  min-width: 0;      /* lets wide tables scroll instead of stretching the page */
+  gap: 8px;
+  min-width: 220px;
   min-height: 0;
-}
-
-.tab-bar { display: flex; gap: 4px; flex: 0 0 auto; }
-
-.tab {
-  padding: 7px 18px;
+  padding: 8px;
+  background: var(--column-area);
   border: 1px solid var(--border);
-  border-bottom: none;
-  border-radius: 6px 6px 0 0;
-  background: var(--bg);
-  color: var(--muted);
-  font-size: 0.92rem;
+  border-radius: 6px;
 }
-.tab:hover:not(:disabled) { border-color: var(--border); } /* tabs keep a grey outline on hover */
-.tab:hover:not(.active) { color: var(--text); }
-/* The selected tab joins the area below it, like a folder tab. */
-.tab.active {
-  position: relative;
-  top: 1px;
-  background: var(--tab-area);
-  color: var(--text);
-  font-weight: 600;
-}
+.tables-column { flex: var(--tables-share, 0.5) 1 0; }
+.lessons-column { flex: calc(1 - var(--tables-share, 0.5)) 1 0; }
+/* With one of them collapsed, the other takes all of the width they share. */
+.app.lessons-collapsed .tables-column,
+.app.tables-collapsed .lessons-column { flex-grow: 1; }
 
-.tab-panels {
+.column-top { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: -3px; }
+.column-title {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.column-content {
   flex: 1 1 auto;
   display: flex;
+  flex-direction: column;
   min-height: 0;
   min-width: 0;
-  padding: 12px;
-  background: var(--tab-area);
-  border: 1px solid var(--border);
-  border-radius: 0 6px 6px 6px;
 }
-.tab-panels > [hidden] { display: none !important; }
 
-.learning-panel { flex: 1 1 auto; display: flex; min-width: 0; }
-/* The Learning area: topic tabs on top, the selected topic fills the rest. */
-.pane.learning-pane {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
+/* Collapsed: a thin strip with the ▶ button and the title reading downwards. */
+.app.tables-collapsed .tables-column,
+.app.lessons-collapsed .lessons-column {
+  flex: 0 0 40px;
+  min-width: 0;
+  align-items: center;
   overflow: hidden;
-  background: var(--lesson-area);
+  padding: 8px 0;
 }
+.app.tables-collapsed .tables-column .column-top,
+.app.lessons-collapsed .lessons-column .column-top { flex-direction: column; gap: 14px; margin-left: 0; }
+.app.tables-collapsed .tables-column .column-title,
+.app.lessons-collapsed .lessons-column .column-title { writing-mode: vertical-rl; overflow: visible; }
+.app.tables-collapsed .tables-column .column-content,
+.app.lessons-collapsed .lessons-column .column-content { display: none; }
+
+/* The splitter fills the gap between columns 2 and 3. */
+.splitter {
+  flex: 0 0 12px;
+  margin: 0 -12px; /* sits in the gap instead of adding to it */
+  position: relative;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+.splitter::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 22px);
+  left: 4px;
+  width: 4px;
+  height: 44px;
+  border-radius: 2px;
+  background: #aab4bf;
+}
+.splitter:hover::after,
+.splitter:focus-visible::after,
+.splitter.dragging::after { background: var(--accent); }
+/* Nothing to drag when either column is collapsed. */
+.app.tables-collapsed .splitter,
+.app.lessons-collapsed .splitter { visibility: hidden; }
+.app.resizing { cursor: col-resize; user-select: none; }
+
+/* ---------- column 4: editor and feedback ---------- */
+
+.work-column {
+  flex: 0 0 var(--work-width);
+  display: grid;
+  grid-template-rows: minmax(0, var(--editor-share)) minmax(0, var(--feedback-share));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+.app.tables-collapsed.lessons-collapsed .work-column { flex: 1 0 var(--work-width); }
 
 /* Topic tabs inside "Learning SQL by Examples": an underline style, so they
    look different from the folder-style tabs above them. */
 .subtab-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  flex: 0 0 auto;
   display: flex;
-  gap: 24px;
-  margin-bottom: 14px;
-  background: var(--lesson-area);
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-bottom: 8px;
   border-bottom: 1px solid var(--border);
 }
 .subtab {
@@ -286,9 +329,8 @@ label.table-option input { display: inline; width: auto; margin: 0; }
   border-radius: 0;
   background: none;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 .subtab:hover:not(:disabled) { border-color: transparent; color: var(--text); }
 .subtab:hover:not(.active) { border-bottom-color: var(--border); }
@@ -296,26 +338,11 @@ label.table-option input { display: inline; width: auto; margin: 0; }
 .lesson { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .lesson[hidden] { display: none; }
 
-/* 1: INTRO: topics and examples on the left; Your SQL and Feedback on the right.
-   Each area scrolls inside itself. */
-#lesson-intro { display: flex; overflow: hidden; }
+/* 1: INTRO: the topics fill the column and scroll inside it. */
+#lesson-intro { display: flex; flex-direction: column; overflow: hidden; }
 #lesson-intro[hidden] { display: none; }
-.lesson-layout {
-  flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  min-height: 0;
-  padding-bottom: 2px;
-}
-.lesson-practice {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  min-height: 0;
-}
-/* In the narrower INTRO column: "Your SQL" and Run on one line,
-   the (fixed) practice settings as one compact line below. */
+.lesson-topics { flex: 1 1 auto; }
+
 /* Topics & examples: completed and current topic bars at the top (the open
    one fills the space), locked bars stacked at the bottom with small gaps. */
 .lesson-topics { display: flex; flex-direction: column; overflow: hidden; }
@@ -389,13 +416,13 @@ label.table-option input { display: inline; width: auto; margin: 0; }
 .sql-comment { color: var(--muted); font-style: italic; }
 .topics-finished { margin: 4px 0 0; font-size: 0.85rem; color: var(--ok); }
 
-.lesson-practice .pane-header {
+.work-column .pane-header {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
   row-gap: 6px;
 }
-.lesson-practice .practice {
+.work-column .practice {
   grid-column: 1 / -1;
   grid-row: 2;
   margin-left: 0;
@@ -403,58 +430,34 @@ label.table-option input { display: inline; width: auto; margin: 0; }
 }
 /* Each setting in its own light box: JOIN at the left, WHERE at the right,
    INSERT evenly between them. */
-.lesson-practice .practice { justify-content: space-between; column-gap: 8px; row-gap: 6px; font-size: 0.72rem; }
-.lesson-practice .practice-group,
-.lesson-practice .practice-group + .practice-group {
+.work-column .practice { justify-content: space-between; column-gap: 8px; row-gap: 6px; font-size: 0.72rem; }
+.work-column .practice-group,
+.work-column .practice-group + .practice-group {
   padding: 2px 6px;
   gap: 5px;
   border: 1px solid var(--border);
   border-radius: 4px;
   justify-content: center; /* text centered in its box */
 }
-/* The boxes always stretch to fill the row edge to edge. If all three don't
-   fit on one line (js/app.js adds "wrapped"), JOIN and INSERT share the first
-   line and WHERE fills the whole second line. */
-.lesson-practice .practice .practice-group { flex: 1 1 auto; }
-.lesson-practice .practice.wrapped .practice-group:last-child { flex-basis: 100%; }
+/* The boxes always stretch to fill each line edge to edge. A box that doesn't
+   fit moves to the next line, and the boxes after it can share that line. */
+.work-column .practice .practice-group { flex: 1 1 auto; }
 .practice label:has(input:disabled) { cursor: not-allowed; }
 
-/* ---------- SQL Sandbox tab: 4 panes of fixed height ---------- */
+/* ---------- column 2: Columns above Preview ---------- */
 
-.workspace {
-  flex: 1 1 auto;
+.tables-content {
   display: grid;
-  grid-template-rows:
-    minmax(0, var(--columns-share))
-    minmax(0, var(--preview-share))
-    minmax(0, var(--editor-share))
-    minmax(0, var(--feedback-share));
-  gap: 12px;
-  min-width: 0;
-  min-height: 0;
+  grid-template-rows: minmax(0, var(--columns-share)) minmax(0, var(--preview-share));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
-
-/* A collapsed Columns or Preview pane shrinks to its title; the open panes share the rest. */
-.workspace.columns-collapsed {
-  grid-template-rows:
-    auto
-    minmax(0, var(--preview-share))
-    minmax(0, var(--editor-share))
-    minmax(0, var(--feedback-share));
-}
-.workspace.preview-collapsed {
-  grid-template-rows:
-    minmax(0, var(--columns-share))
-    auto
-    minmax(0, var(--editor-share))
-    minmax(0, var(--feedback-share));
-}
-.workspace.columns-collapsed.preview-collapsed {
-  grid-template-rows:
-    auto
-    auto
-    minmax(0, var(--editor-share))
-    minmax(0, var(--feedback-share));
+/* A collapsed Columns or Preview pane shrinks to its title; the other fills the rest. */
+.tables-content.columns-collapsed { grid-template-rows: auto minmax(0, var(--preview-share)); }
+.tables-content.preview-collapsed { grid-template-rows: minmax(0, var(--columns-share)) auto; }
+.tables-content.columns-collapsed.preview-collapsed {
+  grid-template-rows: auto auto;
+  align-content: start;
 }
 
 /* Each pane keeps its height; content that doesn't fit scrolls inside it,
@@ -524,17 +527,14 @@ label.table-option input { display: inline; width: auto; margin: 0; }
   letter-spacing: 0.05em;
   color: var(--muted);
 }
-/* Columns pane: table blocks side by side, with space between them.
-   The row scrolls sideways when the blocks don't fit. */
+/* Columns pane: one table block under another. */
 .columns-row {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 28px;
-  overflow-x: auto;
+  gap: 16px;
   padding-bottom: 4px;
 }
-.columns-row > table { flex: 0 0 auto; }
-
 table.column-block th.table-name {
   background: var(--accent);
   color: #fff;

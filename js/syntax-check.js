@@ -10,8 +10,7 @@
  *   columns     { lowercase table name: [column names] } for the tables loaded so far;
  *               a table that is missing here is simply not checked
  *   settings    the student's Practice choices:
- *               { joinStyle: 'on' | 'using', insertStyle: 'columns' | 'nocolumns', requireWhere: true,
- *                 requireFrom: true (false lets a SELECT run without FROM, e.g. SELECT NOW(); in 1: INTRO) }
+ *               { joinStyle: 'on' | 'using' | 'both', insertStyle: 'columns' | 'nocolumns', requireWhere: true }
  *
  * Returns one of:
  *   { status: 'empty' }
@@ -24,11 +23,12 @@
  *
  * Class rules (stricter than MariaDB, which accepts all of these):
  *   1. Every alias (nickname) of a table or a column is written with AS.
- *   2. Every SELECT, including one inside parentheses, has FROM and a table.
+ *   2. A SELECT that names a column or uses * has FROM and a table (also inside
+ *      parentheses). SELECT NOW(); or SELECT 2+3; reads no table, so needs no FROM.
  *   3. Every statement ends with a semicolon ;
  *   4. Tables are joined with JOIN / INNER JOIN / LEFT [OUTER] JOIN / RIGHT [OUTER] JOIN
  *      and a join condition: no comma joins, CROSS JOIN, NATURAL JOIN, or JOIN without ON/USING.
- *   5. The join condition uses the style chosen in the Join toggle (ON or USING).
+ *   5. The join condition uses the style chosen in the Join toggle (ON or USING; BOTH allows either).
  *   6. INSERT uses the style chosen in the INSERT toggle (with or without a column list).
  *   7. UPDATE and DELETE have WHERE (the "WHERE required" checkbox).
  * Order: SQL errors, then schema checks, then class rules, one problem at a time.
@@ -237,7 +237,7 @@ function tablesFromList(tableList) {
 
 /* ---------- the check ---------- */
 
-const DEFAULT_SETTINGS = { joinStyle: 'on', insertStyle: 'columns', requireWhere: true, requireFrom: true };
+const DEFAULT_SETTINGS = { joinStyle: 'on', insertStyle: 'columns', requireWhere: true };
 
 /** Curly quotes copied from Word, Google Docs, slides or websites instead of straight quotes. */
 function curlyQuotes(text) {
@@ -334,7 +334,9 @@ export function checkStatement(text, parse, { knownNames = [], tableNames = [], 
   // NATURAL JOIN is valid in MariaDB but the parser can't read it, so check it first.
   for (let i = 0; i < words.length; i++) {
     if (!words[i].quoted && words[i].text.toUpperCase() === 'NATURAL') {
-      const joinStyleText = options.joinStyle === 'using' ? 'JOIN … USING (column_name)' : 'JOIN … ON table1.column_name = table2.column_name';
+      const onForm = 'JOIN … ON table1.column_name = table2.column_name';
+      const usingForm = 'JOIN … USING (column_name)';
+      const joinStyleText = { using: usingForm, both: `${onForm} or ${usingForm}` }[options.joinStyle] || onForm;
       return {
         ...rule(
           text,
@@ -563,6 +565,41 @@ function walk(node, visit, parentKey = null) {
   }
 }
 
+/** Every SELECT in the statement, outer ones before the ones inside them. */
+function selectsInOrder(ast) {
+  const found = [];
+  walk(ast, (node) => {
+    if (node.type === 'select') found.push(node);
+  });
+  return found;
+}
+
+/**
+ * Does this SELECT itself ask for column data: a column name or *? A SELECT
+ * inside it is looked at separately, and ORDER BY may use the SELECT's own
+ * column nicknames.
+ */
+function readsColumns(select) {
+  const nicknames = new Set(
+    (Array.isArray(select.columns) ? select.columns : [])
+      .filter((c) => c && typeof c.as === 'string')
+      .map((c) => c.as.toLowerCase())
+  );
+  const found = (node, mayUseNickname) => {
+    if (Array.isArray(node)) return node.some((item) => found(item, mayUseNickname));
+    if (!node || typeof node !== 'object' || node.type === 'select') return false;
+    if (node.type === 'star') return true; // COUNT(*)
+    if (node.type === 'column_ref') {
+      return !(mayUseNickname && typeof node.column === 'string' && nicknames.has(node.column.toLowerCase()));
+    }
+    return Object.values(node).some((value) => found(value, mayUseNickname));
+  };
+  return (
+    found([select.columns, select.where], false) ||
+    found([select.groupby, select.having, select.orderby], true)
+  );
+}
+
 /** Nicknames (aliases) in the statement: [{ alias, kind: 'table' | 'column', table }]. */
 function aliasesIn(ast) {
   const found = [];
@@ -627,10 +664,13 @@ function classRules(text, words, semicolon, ast, ctx) {
     return '';
   };
 
-  // Rule 2: every SELECT has FROM (at the same level of parentheses).
-  // Skipped where the settings say requireFrom: false (1: INTRO).
-  for (let i = 0; options.requireFrom && i < words.length; i++) {
+  // Rule 2: a SELECT that reads column data has FROM (at the same level of parentheses).
+  // selectsInOrder() lists the SELECTs in the same order as the SELECT words.
+  const selects = selectsInOrder(ast);
+  let selectNumber = -1;
+  for (let i = 0; i < words.length; i++) {
     if (upper(words[i]) !== 'SELECT') continue;
+    selectNumber++;
     const depth = words[i].depth;
     let hasFrom = false;
     const sameLevel = [];
@@ -642,7 +682,8 @@ function classRules(text, words, semicolon, ast, ctx) {
       if (u === 'SELECT' || u === 'UNION') break;
       sameLevel.push(words[j]);
     }
-    if (!hasFrom) {
+    // No FROM is fine when no column is asked for, e.g. SELECT NOW(); or SELECT 'Hi';
+    if (!hasFrom && (!selects[selectNumber] || readsColumns(selects[selectNumber]))) {
       const typo = sameLevel.find((w) => !w.quoted && misspelledKeyword(w.text, known) === 'FROM');
       if (typo) {
         return rule(text, `you wrote ${typo.text}. Did you mean FROM?`, typo.from, typo.to);
@@ -650,8 +691,8 @@ function classRules(text, words, semicolon, ast, ctx) {
       return rule(
         text,
         depth > 0
-          ? 'the SELECT inside parentheses here also needs FROM and a table name. In this class every SELECT needs them.'
-          : 'in this class every SELECT needs FROM and a table name, for example: SELECT * FROM customers;',
+          ? 'the SELECT inside parentheses here names a column or uses *, so it also needs FROM and a table name.'
+          : 'a SELECT that names a column or uses * needs FROM and a table name, for example: SELECT * FROM customers;',
         words[i].from,
         words[i].to
       );
@@ -1048,7 +1089,11 @@ function joinRules(ast, ctx) {
   const usingStyle = options.joinStyle === 'using';
   // Join hints remind the syntax but never name the real linking columns:
   // "column_name" is a placeholder the student replaces.
-  const conditionFor = (left, right) => (usingStyle ? 'USING (column_name)' : `ON ${left}.column_name = ${right}.column_name`);
+  const conditionFor = (left, right) => {
+    const on = `ON ${left}.column_name = ${right}.column_name`;
+    if (options.joinStyle === 'both') return `${on} (or USING (column_name))`;
+    return usingStyle ? 'USING (column_name)' : on;
+  };
 
   for (const select of allSelects(ast)) {
     const from = Array.isArray(select.from) ? select.from : [];
@@ -1093,8 +1138,8 @@ function joinRules(ast, ctx) {
         );
       }
 
-      // Rule 5: the style chosen in the Join toggle.
-      if (!usingStyle && hasUsing) {
+      // Rule 5: the style chosen in the Join toggle. BOTH accepts either style.
+      if (options.joinStyle === 'on' && hasUsing) {
         const cols = e.using.map((u) => (typeof u === 'string' ? u : u.value));
         const onText = cols.map((c) => `${prevName}.${c} = ${name}.${c}`).join(' AND ');
         const w = locate(ctx, 'USING', { after: at.from });
@@ -1232,9 +1277,11 @@ function unfinishedJoin(text, words, tables, options) {
       }
     }
     const joinName = alias || table.text;
-    const condition = options.joinStyle === 'using'
-      ? 'USING (column_name), naming the column the two tables share'
-      : `ON ${prevName}.column_name = ${joinName}.column_name, to say which columns link the two tables`;
+    const on = `ON ${prevName}.column_name = ${joinName}.column_name, to say which columns link the two tables`;
+    const condition = {
+      using: 'USING (column_name), naming the column the two tables share',
+      both: `${on} (or USING (column_name) if both tables share the column's name)`,
+    }[options.joinStyle] || on;
     const place = `${alias ? `${table.text} AS ${alias}` : table.text}${next ? ` (before ${next.text.toUpperCase()})` : ''}`;
     return problem(
       text,

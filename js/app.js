@@ -43,8 +43,11 @@ const HOSTED_DB_URL = 'http://localhost/sql-tutor-db.php';
 
 // The browser remembers each student's Practice choices under this name.
 const SETTINGS_KEY = 'sql-tutor-practice-settings';
-// ...and whether the left pane is minimized.
+// ...and which of columns 1-3 are collapsed, and how wide columns 2 and 3 are.
 const SIDEBAR_KEY = 'sql-tutor-sidebar-collapsed';
+const TABLES_KEY = 'sql-tutor-tables-collapsed';
+const LESSONS_KEY = 'sql-tutor-lessons-collapsed';
+const SPLIT_KEY = 'sql-tutor-tables-share';
 // ...and the last topic tab used in "Learning SQL by Examples".
 const LESSON_TAB_KEY = 'sql-tutor-lesson-tab';
 
@@ -73,8 +76,11 @@ const ui = {
   columnsRow: $('columns-row'),
   previewList: $('preview-list'),
   previewSource: $('preview-source'),
-  workspace: document.querySelector('.workspace'),
+  tablesContent: $('tables-content'),
   columnsPane: $('columns-pane'),
+  splitter: $('splitter'),
+  tablesColumn: $('tables-column'),
+  lessonsColumn: $('lessons-column'),
   previewPane: $('preview-pane'),
   app: document.querySelector('.app'),
   sidebarToggle: $('sidebar-toggle'),
@@ -98,13 +104,11 @@ const state = {
 };
 
 /*
- * A "workbench" is one SQL editor with its Run button and its Feedback pane.
- * There are two: the SQL Sandbox, and the practice area of "1: INTRO".
- *   getSettings  the Practice choices its checks use
- *   usesPanes    true if its statement decides the Sandbox's Columns and Preview panes
+ * The "workbench" is the SQL editor with its Run button and its Feedback pane
+ * (column 4). One set of class rules applies to everything typed there.
  */
-function createWorkbench({ editorHost, runButton, feedback, getSettings, usesPanes }) {
-  const wb = { runButton, feedback, getSettings, usesPanes, pauseTimer: null, runCount: 0 };
+function createWorkbench({ editorHost, runButton, feedback }) {
+  const wb = { runButton, feedback, pauseTimer: null, runCount: 0 };
   wb.editor = createSqlEditor(editorHost, {
     onChange: () => handleEditorInput(wb),
     onRun: () => handleRun(wb),
@@ -115,24 +119,10 @@ function createWorkbench({ editorHost, runButton, feedback, getSettings, usesPan
   return wb;
 }
 
-// INTRO practice always uses these settings (shown grayed out on screen).
-// requireFrom: false lets INTRO students run SELECTs without a table, e.g. select now();
-const INTRO_SETTINGS = Object.freeze({ joinStyle: 'on', insertStyle: 'columns', requireWhere: true, requireFrom: false });
-
-const sandbox = createWorkbench({
+const workbench = createWorkbench({
   editorHost: $('editor'),
   runButton: $('run-button'),
   feedback: $('feedback'),
-  getSettings: () => state.settings,
-  usesPanes: true,
-});
-
-const intro = createWorkbench({
-  editorHost: $('intro-editor'),
-  runButton: $('intro-run-button'),
-  feedback: $('intro-feedback'),
-  getSettings: () => INTRO_SETTINGS,
-  usesPanes: false,
 });
 
 /* ---------- small helpers ---------- */
@@ -294,7 +284,7 @@ function showBlockedHelp(fb) {
 }
 
 async function handleConnect(event) {
-  const fb = sandbox.feedback;
+  const fb = workbench.feedback;
   event.preventDefault();
   ui.connectButton.disabled = true;
   setStatus('Connecting…', 'busy');
@@ -307,7 +297,6 @@ async function handleConnect(event) {
     resetSchemaSelect('Connect first');
     showBlockedHelp(fb);
     ui.connectButton.disabled = false;
-    updateIntroFeedback();
     return;
   }
   if (permission === 'prompt') allowNote = showAllowNote(fb);
@@ -345,7 +334,6 @@ async function handleConnect(event) {
   } finally {
     allowNote?.remove(); // the prompt has been answered
     ui.connectButton.disabled = false;
-    updateIntroFeedback();
   }
 }
 
@@ -356,7 +344,7 @@ function resetSchemaSelect(placeholder) {
 }
 
 async function loadSchemas() {
-  const fb = sandbox.feedback;
+  const fb = workbench.feedback;
   const schemas = await db.listSchemas();
   if (schemas.length === 0) {
     resetSchemaSelect('No schemas found');
@@ -367,26 +355,6 @@ async function loadSchemas() {
   ui.schema.disabled = false;
   setSchema('');
   showMessage(fb, 'success', 'Connected. Now choose a schema on the left.');
-}
-
-/**
- * The INTRO Feedback pane shows where the student is (like the Sandbox does),
- * until they type: then it shows the check of their statement instead.
- */
-function updateIntroFeedback() {
-  if (intro.editor.getValue().trim()) {
-    checkEditor(intro); // re-check against the current connection and schema
-    return;
-  }
-  const fb = intro.feedback;
-  clearFeedback(fb);
-  if (!state.connected) {
-    showMessage(fb, 'info', 'Connect and choose a schema on the left to get started.');
-  } else if (!state.schema) {
-    showMessage(fb, 'info', 'Connected. Now choose a schema on the left.');
-  } else {
-    showMessage(fb, 'info', `You are working in the schema "${state.schema}". Type your SQL above and press Run.`);
-  }
 }
 
 /* ---------- schema and tables ---------- */
@@ -403,13 +371,10 @@ function setSchema(schema) {
 }
 
 async function handleSchemaChange() {
-  const fb = sandbox.feedback;
+  const fb = workbench.feedback;
   clearFeedback(fb);
   setSchema(ui.schema.value);
-  if (!state.schema) {
-    updateIntroFeedback();
-    return;
-  }
+  if (!state.schema) return;
 
   try {
     state.tables = await db.listTables(state.schema);
@@ -417,9 +382,8 @@ async function handleSchemaChange() {
     showError(fb, err);
     return;
   }
-  updateIntroFeedback();
   renderTableList();
-  state.detected = detectTables(sandbox.editor.getValue());
+  state.detected = detectTables(workbench.editor.getValue());
   refreshPanes({ force: true });
   showMessage(fb, 
     'info',
@@ -453,7 +417,12 @@ function renderTableList() {
 
 function handleTableToggle(name, isChecked) {
   state.checked = state.checked.filter((n) => n !== name);
-  if (isChecked) state.checked.push(name);
+  if (isChecked) {
+    state.checked.push(name);
+    // Checking a table opens "Columns & Preview" if it is collapsed (and that is
+    // remembered, just like clicking ▶).
+    if (ui.app.classList.contains('tables-collapsed')) setTablesCollapsed(false);
+  }
   refreshPanes();
 }
 
@@ -502,7 +471,7 @@ function checkEditor(wb) {
     knownNames: knownNames(),
     tableNames: state.tables.map((t) => t.name),
     columns: state.columnCache,
-    settings: wb.getSettings(),
+    settings: state.settings,
   });
 
   clearFeedback(fb);
@@ -530,10 +499,8 @@ function checkEditor(wb) {
       ? check.tables.map((n) => byLowerName.get(n.toLowerCase())).filter(Boolean)
       : [];
     const found = fromParser.length ? [...new Set(fromParser)] : detectTables(text);
-    if (wb.usesPanes) {
-      state.detected = found;
-      refreshPanes();
-    }
+    state.detected = found;
+    refreshPanes();
 
     // The checks need the columns of every table in the statement. If some
     // are not loaded yet, load them and check again (unless the student has
@@ -580,7 +547,7 @@ function tablesToShow() {
  * (with the same tags) are already shown, unless force is true.
  */
 async function refreshPanes({ force = false } = {}) {
-  const fb = sandbox.feedback;
+  const fb = workbench.feedback;
   const { names, extras } = tablesToShow();
 
   ui.previewSource.textContent =
@@ -746,10 +713,8 @@ async function runStatement(wb, sql, { flagged }) {
   const fb = wb.feedback;
   clearFeedback(fb);
   if (flagged) showMessage(fb, 'warning', flagged.message); // keep the reason visible above the results
-  if (wb.usesPanes) {
-    state.detected = state.detected.length ? state.detected : detectTables(sql);
-    refreshPanes();
-  }
+  state.detected = state.detected.length ? state.detected : detectTables(sql);
+  refreshPanes();
 
   wb.runButton.disabled = true;
   wb.runCount++;
@@ -904,7 +869,7 @@ ui.schema.addEventListener('change', handleSchemaChange);
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-    if (saved.joinStyle === 'on' || saved.joinStyle === 'using') state.settings.joinStyle = saved.joinStyle;
+    if (['on', 'using', 'both'].includes(saved.joinStyle)) state.settings.joinStyle = saved.joinStyle;
     if (saved.insertStyle === 'columns' || saved.insertStyle === 'nocolumns') state.settings.insertStyle = saved.insertStyle;
     if (!WHERE_RULE_LOCKED && typeof saved.requireWhere === 'boolean') state.settings.requireWhere = saved.requireWhere;
   } catch {
@@ -928,19 +893,17 @@ function saveSettings() {
   } catch {
     // Not saved; the choice still applies until the page is reloaded.
   }
-  if (sandbox.editor.getValue().trim()) checkEditor(sandbox); // re-check with the new choice
+  if (workbench.editor.getValue().trim()) checkEditor(workbench); // re-check with the new choice
 }
 
 [...ui.joinStyle, ...ui.insertStyle, ui.requireWhere].forEach((input) => input.addEventListener('change', saveSettings));
 loadSettings();
-updateIntroFeedback();
+showMessage(workbench.feedback, 'info', 'Connect and choose a schema on the left to get started.');
 setUpIntroTopics($('intro-topics'), $('topics-start-over'));
 
-/* ---------- tabs ---------- */
-// Outer tabs: "SQL Sandbox" / "Learning SQL by Examples". SQL Sandbox is
-// selected when the page opens (not remembered).
-// Topic tabs inside Learning: 1: INTRO / 2: JOIN / 3: AGGREGATING. The last
-// one used is remembered by the browser (1: INTRO the first time).
+/* ---------- topic tabs ---------- */
+// 1: INTRO / 2: JOIN / 3: AGGREGATING in column 3. The last one used is
+// remembered by the browser (1: INTRO the first time).
 
 /** Make a row of tab buttons switch their panels. Returns the select function. */
 function setUpTabs(tabs, { storageKey = null } = {}) {
@@ -984,31 +947,7 @@ function setUpTabs(tabs, { storageKey = null } = {}) {
   return select;
 }
 
-setUpTabs([...document.querySelectorAll('.tab-bar [role="tab"]')]);
 setUpTabs([...document.querySelectorAll('.subtab-bar [role="tab"]')], { storageKey: LESSON_TAB_KEY });
-
-/* ---------- INTRO settings row: one line, or two full-width lines ---------- */
-// If the JOIN / INSERT / WHERE boxes don't all fit on one line, JOIN and
-// INSERT stretch across the first line and WHERE takes the whole second line
-// (see .practice.wrapped in css/app.css). Re-checked whenever the column's width changes.
-
-function fitPracticeRow(row) {
-  row.classList.remove('wrapped');
-  const groups = [...row.querySelectorAll('.practice-group')];
-  if (groups.length < 2 || row.offsetParent === null) return; // hidden: check again when shown
-  const firstTop = groups[0].offsetTop;
-  if (groups.some((g) => g.offsetTop !== firstTop)) row.classList.add('wrapped');
-}
-
-for (const row of document.querySelectorAll('.lesson-practice .practice')) {
-  let lastWidth = -1;
-  new ResizeObserver(([entry]) => {
-    const width = Math.round(entry.contentRect.width);
-    if (width === lastWidth) return; // only the width matters
-    lastWidth = width;
-    fitPracticeRow(row);
-  }).observe(row.closest('.pane'));
-}
 
 /* ---------- minimizing the left pane ---------- */
 
@@ -1039,15 +978,93 @@ try {
   setSidebarCollapsed(false, { save: false });
 }
 
-// When the Columns or Preview pane is collapsed, the open panes share its space.
+/* ---------- collapsing columns 2 and 3 ---------- */
+
+/** Make a column's ◀ / ▶ button collapse it, and remember the choice. Returns that function. */
+function setUpColumn({ key, title, storageKey }) {
+  const toggle = $(`${key}-toggle`);
+  function set(collapsed, { save = true } = {}) {
+    ui.app.classList.toggle(`${key}-collapsed`, collapsed);
+    const label = `${collapsed ? 'Show' : 'Hide'} ${title}`;
+    toggle.innerHTML = collapsed ? '&#9654;&#xFE0E;' : '&#9664;&#xFE0E;';
+    toggle.title = label;
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    if (save) remember(storageKey, collapsed ? '1' : '0');
+  }
+  toggle.addEventListener('click', () => set(!ui.app.classList.contains(`${key}-collapsed`)));
+  set(recall(storageKey) === '1', { save: false });
+  return set;
+}
+
+function remember(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered; it still works until the page is reloaded.
+  }
+}
+
+function recall(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+const setTablesCollapsed = setUpColumn({ key: 'tables', title: 'Columns & Preview', storageKey: TABLES_KEY });
+setUpColumn({ key: 'lessons', title: 'Learning SQL by Examples', storageKey: LESSONS_KEY });
+
+/* ---------- dragging the splitter between columns 2 and 3 ---------- */
+
+/** share: the part of their combined width that "Columns & Preview" gets (0 to 1). */
+function setTablesShare(share, { save = true } = {}) {
+  const value = Math.min(0.75, Math.max(0.25, share));
+  ui.app.style.setProperty('--tables-share', value.toFixed(3));
+  ui.splitter.setAttribute('aria-valuenow', String(Math.round(value * 100)));
+  if (save) remember(SPLIT_KEY, value.toFixed(3));
+}
+
+function tablesShare() {
+  return Number(ui.app.style.getPropertyValue('--tables-share')) || 0.5;
+}
+
+ui.splitter.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  const left = ui.tablesColumn.getBoundingClientRect().left;
+  const total = ui.lessonsColumn.getBoundingClientRect().right - left;
+  const move = (e) => setTablesShare((e.clientX - left) / total, { save: false });
+  const stop = () => {
+    ui.splitter.removeEventListener('pointermove', move);
+    ui.splitter.classList.remove('dragging');
+    ui.app.classList.remove('resizing');
+    remember(SPLIT_KEY, tablesShare().toFixed(3));
+  };
+  ui.splitter.setPointerCapture(event.pointerId);
+  ui.splitter.classList.add('dragging');
+  ui.app.classList.add('resizing');
+  ui.splitter.addEventListener('pointermove', move);
+  ui.splitter.addEventListener('lostpointercapture', stop, { once: true });
+});
+ui.splitter.addEventListener('dblclick', () => setTablesShare(0.5));
+ui.splitter.addEventListener('keydown', (event) => {
+  const step = { ArrowLeft: -0.05, ArrowRight: 0.05 }[event.key];
+  if (step === undefined) return;
+  event.preventDefault();
+  setTablesShare(tablesShare() + step);
+});
+setTablesShare(Number(recall(SPLIT_KEY)) || 0.5, { save: false });
+
+// When the Columns or Preview pane is collapsed, the other one gets the space.
 // (Not remembered: both panes start open every time.)
 ui.columnsPane.addEventListener('toggle', () => {
-  ui.workspace.classList.toggle('columns-collapsed', !ui.columnsPane.open);
+  ui.tablesContent.classList.toggle('columns-collapsed', !ui.columnsPane.open);
 });
 ui.previewPane.addEventListener('toggle', () => {
-  ui.workspace.classList.toggle('preview-collapsed', !ui.previewPane.open);
+  ui.tablesContent.classList.toggle('preview-collapsed', !ui.previewPane.open);
 });
-
 
 renderTableList();
 refreshPanes({ force: true });
