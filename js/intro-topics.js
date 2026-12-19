@@ -10,13 +10,17 @@
  *
  * To change the topics, edit INTRO_TOPICS below. Each topic's content is
  * HTML in "body". Example SQL lines go through sqlExamples(), which shows them
- * in a fixed-width font with the keywords SELECT and AS colored.
+ * in a fixed-width font with the keywords SELECT and AS colored (and FROM, in lines that start with select).
  * A comment (from "--" to the end of the line) is shown in gray italics. Comments
  * go on their own line under the example, so they never get cut off.
  */
 
 // Words shown in the keyword color in the examples (outside quotes and comments).
 const EXAMPLE_KEYWORDS = ['select', 'as'];
+// FROM is colored too, but only in an example line that starts with SELECT.
+const SELECT_ONLY_KEYWORDS = ['from'];
+// Placeholder words shown as gray "code chips" in the examples (the student replaces them).
+const EXAMPLE_PLACEHOLDERS = ['table_name', 'col1', 'col2', 'col3'];
 
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -25,14 +29,17 @@ function highlightLine(line) {
   const commentAt = line.indexOf('--');
   const code = commentAt >= 0 ? line.slice(0, commentAt) : line;
   const comment = commentAt >= 0 ? line.slice(commentAt) : '';
+  const keywords = /^\s*select\b/i.test(code) ? [...EXAMPLE_KEYWORDS, ...SELECT_ONLY_KEYWORDS] : EXAMPLE_KEYWORDS;
   // Split into quoted text and everything else, so a keyword inside quotes stays plain.
   const html = code
     .split(/("[^"]*"|'[^']*')/)
     .map((part, i) => {
       if (i % 2 === 1) return escapeHtml(part); // quoted text
-      return escapeHtml(part).replace(/[A-Za-z_]+/g, (word) =>
-        EXAMPLE_KEYWORDS.includes(word.toLowerCase()) ? `<span class="sql-keyword">${word}</span>` : word
-      );
+      return escapeHtml(part).replace(/[A-Za-z_][A-Za-z_0-9]*/g, (word) => {
+        if (keywords.includes(word.toLowerCase())) return `<span class="sql-keyword">${word}</span>`;
+        if (EXAMPLE_PLACEHOLDERS.includes(word)) return `<span class="placeholder-chip">${word}</span>`;
+        return word;
+      });
     })
     .join('');
   return html + (comment ? `<span class="sql-comment">${escapeHtml(comment)}</span>` : '');
@@ -77,7 +84,24 @@ export const INTRO_TOPICS = [
       'select now() as "the current date and time";',
     ]),
   },
-  { id: 'from', title: 'FROM', body: '<p class="placeholder">Examples for FROM are coming soon.</p>' },
+  {
+    id: 'from',
+    title: 'FROM',
+    body:
+      '<p>To run the examples below:</p>' +
+      '<ol>' +
+      '<li>First select a table in the CONNECT bar.</li>' +
+      '<li>Wherever you see <code>table_name</code> below, replace it with the name of the table you selected.</li>' +
+      '<li>Wherever you see <code>col1</code>, <code>col2</code> or <code>col3</code>, replace it with a column name found in the table you selected.</li>' +
+      '</ol>' +
+      sqlExamples([
+        'select * from table_name;',
+        'select col1 from table_name;',
+        'select col1, col2, col3 from table_name;',
+        'select "dataset 1", table_name.* from table_name;',
+        'select "a string", 1, 1 as "a number", 2+3 as "2 plus 3", now(), col1, col2 from table_name;',
+      ]),
+  },
   { id: 'where', title: 'WHERE', body: '<p class="placeholder">Examples for WHERE are coming soon.</p>' },
   { id: 'group-by', title: 'GROUP BY', body: '<p class="placeholder">Examples for GROUP BY are coming soon.</p>' },
   { id: 'order-by', title: 'ORDER BY', body: '<p class="placeholder">Examples for ORDER BY are coming soon.</p>' },
