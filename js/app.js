@@ -18,6 +18,15 @@ import { createSqlEditor, parseSql } from './vendor/sqltutor-editor.js';
 import { checkStatement } from './syntax-check.js';
 import { explainMariaDbError } from './mariadb-errors.js';
 import { setUpIntroTopics } from './intro-topics.js';
+import { pasteAllowed } from './accommodations.js';
+
+/* ===== INSTRUCTOR SETTING =====
+ * false: students can't paste (or drag) text into the SQL editor; they type their SQL.
+ *        Text copied inside the editor itself can still be pasted back.
+ * true:  everyone may paste.
+ * Later, individual students can be allowed to paste (see js/accommodations.js).
+ */
+const PASTE_ALLOWED = false;
 
 /* ===== INSTRUCTOR SETTING =====
  * true:  the Host, Port, User and Password fields are shown but can't be changed.
@@ -113,6 +122,8 @@ function createWorkbench({ editorHost, runButton, feedback }) {
     onChange: () => handleEditorInput(wb),
     onRun: () => handleRun(wb),
     placeholderText: `Type a SELECT, INSERT, UPDATE or DELETE statement here, ending with ; and press ${RUN_KEYS} to run it.`,
+    isPasteAllowed: () => pasteAllowed(PASTE_ALLOWED),
+    onPasteBlocked: () => handlePasteBlocked(wb),
   });
   runButton.addEventListener('click', () => handleRun(wb));
   runButton.title = `${RUN_KEYS} also runs the statement`;
@@ -154,6 +165,17 @@ function setStatus(text, kind) {
 
 function clearFeedback(fb) {
   fb.replaceChildren();
+}
+
+/** The student tried to paste: say why it is off. The next typing pause replaces this message. */
+function handlePasteBlocked(wb) {
+  clearFeedback(wb.feedback);
+  showMessage(
+    wb.feedback,
+    'info',
+    'Pasting is turned off in SQL-Tutor. Please type your SQL: typing it yourself is how the syntax sticks.',
+    'If you need to paste because of an accommodation, please ask your instructor.',
+  );
 }
 
 /** kind: "info" | "success" | "warning" | "error" */
